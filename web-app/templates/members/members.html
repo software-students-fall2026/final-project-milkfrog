@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Members</h1>
+{% for profile in members if profile._id|string == current_user.id %}
+<section class="panel">
+    <h2>Your profile</h2>
+    <form class="stack" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>GitHub username
+            <input name="github" value="{{ profile.github or '' }}">
+        </label>
+        <label>Discord user ID
+            <input name="discord" value="{{ profile.discord or '' }}" inputmode="numeric" pattern="[0-9]*">
+        </label>
+        <button type="submit">Save profile</button>
+    </form>
+</section>
+{% endfor %}
+{% if members %}
+<section class="panel directory-scroll" tabindex="0" aria-label="Team contacts">
+    <table class="directory-table">
+        <caption>Team directory</caption>
+        <thead>
+            <tr>
+                <th scope="col">Member</th>
+                <th scope="col">GitHub username</th>
+                <th scope="col">Discord user ID</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for member in members %}
+            <tr>
+                <th scope="row">{{ member.name }}</th>
+                <td>{{ member.github or 'Not provided' }}</td>
+                <td>{{ member.discord or 'Not provided' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% else %}
+<p>No team members yet.</p>
+{% endif %}
+{% endblock %}

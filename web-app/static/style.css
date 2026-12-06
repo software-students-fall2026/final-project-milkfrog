@@ -1,0 +1,63 @@
+:root {
+    color: #172b34;
+    background: #f4f7f8;
+    font: 16px/1.5 system-ui, sans-serif;
+}
+body { margin: 0; }
+header { background: #183944; color: white; }
+nav, main { max-width: 1120px; margin: auto; padding: 1rem; }
+nav { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+nav a { color: white; }
+.brand { margin-right: auto; font-weight: 700; text-decoration: none; }
+a { color: #0b5863; }
+h1, h2, h3, h4 { line-height: 1.25; }
+.panel, .meeting-list {
+    padding: 1rem;
+    margin: 0 0 1rem;
+    background: white;
+    border: 1px solid #ccd9dc;
+    border-radius: .5rem;
+}
+.stack { display: grid; justify-items: start; gap: .75rem; }
+.stack label:not(.option) { width: 100%; }
+input, select, textarea, button { font: inherit; }
+input:not([type=checkbox]), select, textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: .35rem;
+    border: 1px solid #859ca4;
+    border-radius: .25rem;
+}
+button, .button {
+    display: inline-block;
+    background: #135760;
+    color: white;
+    border: 0;
+    border-radius: .25rem;
+    padding: .4rem .8rem;
+    cursor: pointer;
+    text-decoration: none;
+}
+button:disabled { opacity: .6; cursor: default; }
+fieldset { border: 1px solid #ccd9dc; margin-bottom: .75rem; }
+.option { display: block; }
+
+.directory-scroll { overflow-x: auto; }
+.directory-table {
+    border-collapse: collapse;
+    min-width: 28rem;
+    width: 100%;
+}
+.directory-table caption {
+    font-size: 1.25rem;
+    font-weight: 700;
+    text-align: left;
+}
+.directory-table th,
+.directory-table td {
+    padding: .5rem;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid #ccd9dc;
+}
+.directory-table td { overflow-wrap: anywhere; }
