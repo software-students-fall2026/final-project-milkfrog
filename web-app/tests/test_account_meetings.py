@@ -1,3 +1,5 @@
+from io import BytesIO
+
 import pytest
 from bson import ObjectId
 
@@ -63,8 +65,46 @@ def test_meeting_rejects_invalid_participants(client, db, meeting_form, field, v
     assert db.meetings.count_documents({}) == 0
 
 
+@pytest.fixture
+def upload_path(client, meeting_form):
+    return client.post("/meetings/new", data=meeting_form).location
+
+
+def test_invalid_upload_leaves_meeting_new(client, db, upload_path):
+    response = client.post(upload_path, data={"tracks": "5"})
+    assert response.status_code == 400
+    response = client.post(upload_path, data={"audio": (BytesIO(), "empty.m4a")})
+    assert response.status_code == 400
+    assert db.meetings.find_one({})["status"] == "new"
+    assert db["audio.files"].count_documents({}) == 0
+
+
+def test_accept_audio_once(client, db, upload_path):
+    detail_path = upload_path.removesuffix("/upload")
+    assert client.get(detail_path).status_code == 200
+    response = client.post(upload_path, data={"audio": (BytesIO(b"demo"), "demo.m4a")})
+    assert response.location == detail_path
+    saved = db.meetings.find_one({})
+    assert saved["status"] == "uploaded"
+    assert db["audio.files"].find_one({"_id": saved["audio"]["raw"]}) is not None
+    assert client.post(upload_path).status_code == 400
+    assert client.get(detail_path).status_code == 200
+
+
 def test_csrf_token_is_required():
     client = create_app({"TESTING": True, "SECRET_KEY": "unit-test"}).test_client()
     response = client.post("/account/register", data={"name": "Missing token"})
     assert response.status_code == 400
     assert b"CSRF token is missing" in response.data
+
+
+def test_audio_size_limit(client, db, meeting, monkeypatch):
+    monkeypatch.setattr("meetings.routes.MAX_AUDIO", 4)
+    db.meetings.update_one({}, {"$set": {"status": "new"}})
+    response = client.post(
+        f"/meetings/{meeting['_id']}/upload",
+        data={"audio": (BytesIO(b"too big"), "demo.m4a")},
+    )
+    assert response.status_code == 413
+    assert db.meetings.find_one({})["status"] == "new"
+    assert db["audio.files"].count_documents({}) == 0
