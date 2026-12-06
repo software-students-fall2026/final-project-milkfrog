@@ -50,3 +50,36 @@ def client(anon, owner):
     result = anon.post("/account/login", data={"email": owner["email"], "password": "test-password"})
     assert result.status_code == 302
     return anon
+
+
+@pytest.fixture
+def meeting(db, owner):
+    guest_member = {
+        "_id": ObjectId(), "name": "Ben", "email": "ben@example.test", "password": None,
+        "github": None, "discord": "123456", "recording": owner["recording"], "voice": None,
+    }
+    db.members.insert_one(guest_member)
+    record = {
+        "_id": ObjectId(), "owner": owner["_id"], "attendees": [owner["_id"], guest_member["_id"]],
+        "title": "Test standup", "date": datetime(2026, 12, 10, 1, tzinfo=timezone.utc),
+        "status": "ready", "mode": "upload", "guests": 0, "language": "en", "consent": owner["recording"],
+        "clusters": [{"n": 0, "speaker": owner["_id"], "score": .83, "second": .46, "flag": True, "seconds": 3.0}],
+        "tracks": 1, "audio": {"raw": None, "play": None, "seconds": 3.0}, "attempts": 0,
+        "step": None, "error": None, "locked": None, "stale": False, "confirmed": None,
+        "approver": None, "discord": None,
+    }
+    db.meetings.insert_one(record)
+    for n in range(2):
+        db.sentences.insert_one({
+            "meeting": record["_id"], "n": n, "start": n, "end": n + 1, "text": f"Sentence number {n}",
+            "speaker": owner["_id"] if n == 0 else guest_member["_id"], "cluster": 0,
+            "flag": True, "edited": n == 1, "track": "mix",
+        })
+    db.reports.insert_one({
+        "meeting": record["_id"], "model": "fake",
+        "updates": [{
+            "member": owner["_id"], "note": None, "edited": False,
+            "did": [{"text": "Initial draft", "evidence": [0]}], "doing": [], "blockers": [],
+        }],
+    })
+    return record

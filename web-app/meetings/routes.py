@@ -1,12 +1,14 @@
 from datetime import datetime, timezone
+from io import SEEK_END
 
 from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from db import data, meeting_by_id, object_id
+from db import change_meeting, data, files, meeting_by_id, meeting_edit, object_id
 
 bp = Blueprint("meetings", __name__, url_prefix="/meetings")
 DELETE_STATES = set()
+MAX_AUDIO = 200 * 1024 * 1024
 
 
 @bp.get("")
@@ -63,3 +65,31 @@ def new():
 def upload(meeting_id):
     meeting = meeting_by_id(meeting_id)
     return render_template("meetings/upload.html", meeting=meeting)
+
+
+@bp.post("/<meeting_id>/upload")
+@meeting_edit
+def save_upload(meeting_id):
+    meeting = meeting_by_id(meeting_id)
+    if meeting["status"] != "new":
+        abort(400, "Only a new meeting can accept audio.")
+    tracks = request.form.get("tracks", "1")
+    if tracks not in ("1", "2"):
+        abort(400, "Tracks must be 1 or 2.")
+    audio = request.files.get("audio")
+    if audio is None or not audio.filename:
+        abort(400, "Choose an audio file.")
+    length = audio.stream.seek(0, SEEK_END)
+    audio.stream.seek(0)
+    if not length:
+        abort(400, "Audio file is empty.")
+    if length > MAX_AUDIO:
+        abort(413, "Audio file exceeds 200 MB.")
+    bucket = files()
+    audio_id = bucket.upload_from_stream(audio.filename, audio.stream, metadata={
+        "kind": "raw", "meeting": meeting["_id"],
+    })
+    if not change_meeting(meeting, {"audio.raw": audio_id, "tracks": int(tracks), "status": "uploaded"}):
+        bucket.delete(audio_id)
+        abort(400, "Meeting changed. Refresh the page.")
+    return redirect(url_for("review.detail", meeting_id=meeting_id))
