@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Voice enrollment</h1>
+{% if member.voice %}
+<p>Record about 30 seconds of yourself speaking.</p>
+{% if 'room' in config.RECORDING_MODES %}
+<div id="recorder" data-url="{{ url_for('members.voice') }}" data-mode="voice"></div>
+{% else %}
+<form method="post" enctype="multipart/form-data" class="panel stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Enrollment audio <input type="file" name="audio" accept="audio/*" required></label>
+    <button type="submit">Upload</button>
+</form>
+{% endif %}
+{% else %}
+<p>Give voice enrollment consent on the <a href="{{ url_for('members.consent') }}">consent page</a> to get started.</p>
+{% endif %}
+{% if records %}<ul>{% for record in records %}<li>{{ record.status }}</li>{% endfor %}</ul>{% endif %}
+{% if records or member.voice %}
+<form method="post" action="{{ url_for('members.delete_voice') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Delete my voiceprints</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if member.voice and 'room' in config.RECORDING_MODES %}
+<script src="{{ url_for('static', filename='recorder.js') }}" type="module"></script>
+{% endif %}
+{% endblock %}

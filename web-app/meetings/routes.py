@@ -11,6 +11,19 @@ DELETE_STATES = set()
 MAX_AUDIO = 200 * 1024 * 1024
 
 
+def uploaded_audio():
+    audio = request.files.get("audio")
+    if audio is None or not audio.filename:
+        abort(400, "Choose an audio file.")
+    length = audio.stream.seek(0, SEEK_END)
+    audio.stream.seek(0)
+    if not length:
+        abort(400, "Audio file is empty.")
+    if length > MAX_AUDIO:
+        abort(413, "Audio file exceeds 200 MB.")
+    return audio
+
+
 @bp.get("")
 def index():
     entries = data().meetings.find().sort("date", -1)
@@ -76,15 +89,7 @@ def save_upload(meeting_id):
     tracks = request.form.get("tracks", "1")
     if tracks not in ("1", "2"):
         abort(400, "Tracks must be 1 or 2.")
-    audio = request.files.get("audio")
-    if audio is None or not audio.filename:
-        abort(400, "Choose an audio file.")
-    length = audio.stream.seek(0, SEEK_END)
-    audio.stream.seek(0)
-    if not length:
-        abort(400, "Audio file is empty.")
-    if length > MAX_AUDIO:
-        abort(413, "Audio file exceeds 200 MB.")
+    audio = uploaded_audio()
     bucket = files()
     audio_id = bucket.upload_from_stream(audio.filename, audio.stream, metadata={
         "kind": "raw", "meeting": meeting["_id"],
