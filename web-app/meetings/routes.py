@@ -1,13 +1,13 @@
 from datetime import datetime, timezone
 from io import SEEK_END
 
-from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from db import change_meeting, data, files, meeting_by_id, meeting_edit, object_id
 
 bp = Blueprint("meetings", __name__, url_prefix="/meetings")
-DELETE_STATES = set()
+DELETE_STATES = {"new", "naming", "ready", "posted", "failed"}
 MAX_AUDIO = 200 * 1024 * 1024
 
 
@@ -98,3 +98,29 @@ def save_upload(meeting_id):
         bucket.delete(audio_id)
         abort(400, "Meeting changed. Refresh the page.")
     return redirect(url_for("review.detail", meeting_id=meeting_id))
+
+
+@bp.post("/<meeting_id>/delete")
+@meeting_edit
+def delete(meeting_id):
+    meeting = meeting_by_id(meeting_id)
+    if meeting["status"] not in DELETE_STATES:
+        abort(400, "Wait for meeting processing to finish before deleting.")
+    db = data()
+    key = {"meeting": meeting["_id"]}
+    db.sentences.delete_many(key)
+    db.reports.delete_many(key)
+    voiceprints = list(db.voiceprints.find(key))
+    bucket = files()
+    audio_ids = {file._id for file in bucket.find({"metadata.meeting": meeting["_id"]})}
+    audio_ids.update(record["audio"] for record in voiceprints if record.get("audio"))
+    audio_ids.update(meeting["audio"][kind] for kind in ("raw", "play") if meeting["audio"].get(kind))
+    for audio_id in audio_ids:
+        bucket.delete(audio_id)
+    db.voiceprints.delete_many(key)
+    result = db.meetings.delete_one({"_id": meeting["_id"], "status": meeting["status"]})
+    if not result.deleted_count:
+        abort(400, "Meeting changed. Refresh the page.")
+    if meeting.get("discord"):
+        flash("Delete the published Discord message manually.")
+    return redirect(url_for("meetings.index"))
