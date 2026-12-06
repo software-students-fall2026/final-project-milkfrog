@@ -1,3 +1,6 @@
+import pytest
+from bson import ObjectId
+
 from app import create_app
 
 
@@ -21,6 +24,43 @@ def test_registration(anon, db):
     assert anon.get("/consent").status_code == 200
     assert anon.post("/account/logout").location == "/account/login"
     assert anon.post("/account/login", data={"email": form["email"], "password": "wrong"}).status_code == 400
+
+
+@pytest.fixture
+def meeting_form():
+    return {
+        "title": "Weekly standup",
+        "language": "en",
+        "mode": "upload",
+        "guests": "1",
+        "consent": "on",
+    }
+
+
+def test_create_meeting_in_upload_mode(client, db, owner, meeting_form):
+    assert client.get("/meetings").status_code == 200
+    assert client.get("/meetings/new").status_code == 200
+    response = client.post("/meetings/new", data=meeting_form)
+    saved = db.meetings.find_one({"owner": owner["_id"]})
+    assert saved["attendees"] == [owner["_id"]]
+    assert saved["status"] == "new"
+    assert response.location == f"/meetings/{saved['_id']}/upload"
+    assert client.get(response.location).status_code == 200
+
+
+def test_recording_notice_must_be_acknowledged(client, db, meeting_form):
+    meeting_form.pop("consent")
+    response = client.post("/meetings/new", data=meeting_form)
+    assert response.status_code == 400
+    assert db.meetings.count_documents({}) == 0
+
+
+@pytest.mark.parametrize("field,value", [("guests", "none"), ("attendees", str(ObjectId()))])
+def test_meeting_rejects_invalid_participants(client, db, meeting_form, field, value):
+    meeting_form[field] = value
+    response = client.post("/meetings/new", data=meeting_form)
+    assert response.status_code == 400
+    assert db.meetings.count_documents({}) == 0
 
 
 def test_csrf_token_is_required():
