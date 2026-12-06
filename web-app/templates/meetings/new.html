@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>New meeting</h1>
+<form method="post" class="panel stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Title <input name="title" required></label>
+    <fieldset>
+        <legend>Attendees</legend>
+        {% for member in members %}
+        <label class="option"><input type="checkbox" name="attendees" value="{{ member._id }}"
+            {% if member._id|string == current_user.id %}checked disabled{% endif %}> {{ member.name }}</label>
+        {% endfor %}
+    </fieldset>
+    <label>Guests <input type="number" name="guests" min="0" value="0" required></label>
+    <label>Language <select name="language"><option value="auto">Auto</option><option value="en">English</option><option value="zh">Chinese</option></select></label>
+    <label>Recording method <select name="mode">
+        {% for mode in modes %}<option value="{{ mode }}">{{ {'upload':'Upload audio', 'room':'Record microphone', 'online':'Record online meeting'}[mode] }}</option>{% endfor %}
+    </select></label>
+    <label for="notice">Recording notice</label>
+    <textarea readonly id="notice" rows="2">This meeting will be recorded to prepare our standup report. Please let us know before we start if you do not consent.</textarea>
+    <button type="button" data-copy="notice">Copy notice</button>
+    <label><input name="consent" type="checkbox" required> Everyone present knows and consents to recording.</label>
+    <button type="submit">Create meeting</button>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='review.js') }}" defer></script>{% endblock %}
