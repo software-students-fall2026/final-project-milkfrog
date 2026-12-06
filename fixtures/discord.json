@@ -1,0 +1,34 @@
+{
+  "content": "# Standup Report - 9 December 2026\n<@100000000000000001>\n<@100000000000000002>\n<@100000000000000003>\n<@100000000000000004>",
+  "embeds": [
+    {
+      "title": "Ada Lin",
+      "description": "did\n• Finished the upload page\n\ndoing\n• Meeting list\n\nblockers\n• none",
+      "url": "http://localhost:8000/meetings/675000000000000000000100"
+    },
+    {
+      "title": "Ben Ortiz",
+      "description": "did\n• Merged the login and register routes\n\ndoing\n• Tests for the consent page\n\nblockers\n• Waiting for the invite code in the env file"
+    },
+    {
+      "title": "Cai Wen",
+      "description": "did\n• Set up the review page with fake data\n\ndoing\n• Dropdown to pick speaker names\n\nblockers\n• none"
+    },
+    {
+      "title": "Dee Patel",
+      "description": "did\n• Discord formatter is done and tested\n\ndoing\n• Prompt for the report\n\nblockers\n• Needs a Groq key to test the real call",
+      "footer": {
+        "text": "Reviewed by Ben"
+      }
+    }
+  ],
+  "allowed_mentions": {
+    "parse": [],
+    "users": [
+      "100000000000000001",
+      "100000000000000002",
+      "100000000000000003",
+      "100000000000000004"
+    ]
+  }
+}
