@@ -28,6 +28,26 @@ def test_registration(anon, db):
     assert anon.post("/account/login", data={"email": form["email"], "password": "wrong"}).status_code == 400
 
 
+def test_members_and_voice(client, db, owner):
+    assert client.get("/members").status_code == 200
+    assert client.post("/members", data={"discord": "name#1"}).status_code == 400
+    assert client.post("/members", data={"discord": "1234", "github": "ada"}).status_code == 302
+    assert client.get("/voice").status_code == 200
+    assert client.post("/voice").status_code == 403
+    assert client.post("/consent", data={"recording": "on", "voice": "on"}).status_code == 302
+    assert client.post("/voice").status_code == 400
+    response = client.post("/voice", data={"audio": (BytesIO(b"demo"), "voice.m4a")})
+    assert response.location == "/voice"
+    voiceprint = db.voiceprints.find_one({"member": owner["_id"]})
+    assert voiceprint["status"] == "pending"
+    assert db["audio.files"].find_one({"_id": voiceprint["audio"]})["metadata"]["kind"] == "enroll"
+    assert client.get("/voice").status_code == 200
+    assert client.post("/voice/delete").status_code == 302
+    assert not db.voiceprints.count_documents({})
+    assert not db["audio.files"].count_documents({})
+    assert db.members.find_one({"_id": owner["_id"]})["voice"] is None
+
+
 @pytest.fixture
 def meeting_form():
     return {

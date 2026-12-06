@@ -54,3 +54,43 @@ def consent():
     if voice_consent is None:
         delete_voiceprints(member_id)
     return redirect(url_for("meetings.index"))
+
+
+@bp.route("/voice", methods=["GET", "POST"])
+def voice():
+    db = data()
+    member_id = object_id(current_user.id)
+    member = db.members.find_one({"_id": member_id})
+    if request.method == "GET":
+        records = list(db.voiceprints.find({"member": member_id, "source": "enroll"}))
+        return render_template("members/voice.html", member=member, records=records)
+    if not member["voice"]:
+        abort(403, "Consent is required for voice enrollment.")
+    from meetings.routes import uploaded_audio
+    audio = uploaded_audio()
+    bucket = files()
+    audio_id = bucket.upload_from_stream(
+        audio.filename, audio.stream, metadata={"kind": "enroll", "member": member_id},
+    )
+    try:
+        if not db.members.find_one({"_id": member_id, "voice": member["voice"]}):
+            abort(403, "Consent is required for voice enrollment.")
+        db.voiceprints.insert_one({
+            "member": member_id, "source": "enroll", "meeting": None, "audio": audio_id,
+            "status": "pending", "vector": None, "model": None, "seconds": None,
+        })
+        if not db.members.find_one({"_id": member_id, "voice": member["voice"]}):
+            db.voiceprints.delete_one({"audio": audio_id})
+            abort(403, "Consent is required for voice enrollment.")
+    except Exception:
+        bucket.delete(audio_id)
+        raise
+    return redirect(url_for("members.voice"))
+
+
+@bp.post("/voice/delete")
+def delete_voice():
+    member_id = object_id(current_user.id)
+    data().members.update_one({"_id": member_id}, {"$set": {"voice": None}})
+    delete_voiceprints(member_id)
+    return redirect(url_for("members.voice"))
