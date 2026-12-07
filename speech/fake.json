@@ -1,0 +1,34 @@
+{
+  "clusters": [
+    { "n": 0, "score": 0.83, "second": 0.46, "flag": false, "seconds": 8.2 },
+    { "n": 1, "score": 0.79, "second": 0.41, "flag": false, "seconds": 12.2 },
+    { "n": 2, "score": 0.74, "second": 0.52, "flag": false, "seconds": 10.0 },
+    { "n": 3, "score": 0.68, "second": 0.44, "flag": false, "seconds": 12.2 }
+  ],
+  "sentences": [
+    { "n": 0, "track": "mix", "start": 1.0, "end": 3.6, "text": "I finished the upload page.",
+      "cluster": 0, "flag": false, "edited": false },
+    { "n": 1, "track": "mix", "start": 4.2, "end": 7.8, "text": "Today I am working on the meeting list.",
+      "cluster": 0, "flag": false, "edited": false },
+    { "n": 2, "track": "mix", "start": 8.4, "end": 10.4, "text": "No blockers for me.",
+      "cluster": 0, "flag": false, "edited": false },
+    { "n": 3, "track": "mix", "start": 12.0, "end": 15.8, "text": "I merged the login and register routes yesterday.",
+      "cluster": 1, "flag": false, "edited": false },
+    { "n": 4, "track": "mix", "start": 16.4, "end": 20.2, "text": "Next I will write tests for the consent page.",
+      "cluster": 1, "flag": false, "edited": false },
+    { "n": 5, "track": "mix", "start": 20.8, "end": 25.4, "text": "I am blocked until the invite code is in the env file.",
+      "cluster": 1, "flag": false, "edited": false },
+    { "n": 6, "track": "mix", "start": 27.0, "end": 30.6, "text": "I set up the review page with fake data.",
+      "cluster": 2, "flag": false, "edited": false },
+    { "n": 7, "track": "mix", "start": 31.2, "end": 35.0, "text": "I am adding the dropdown to pick speaker names.",
+      "cluster": 2, "flag": false, "edited": false },
+    { "n": 8, "track": "mix", "start": 35.6, "end": 38.2, "text": "Nothing is blocking me right now.",
+      "cluster": 2, "flag": false, "edited": false },
+    { "n": 9, "track": "mix", "start": 40.0, "end": 43.4, "text": "The Discord formatter is done and tested.",
+      "cluster": 3, "flag": false, "edited": false },
+    { "n": 10, "track": "mix", "start": 44.0, "end": 47.6, "text": "I am working on the prompt for the report.",
+      "cluster": 3, "flag": false, "edited": false },
+    { "n": 11, "track": "mix", "start": 48.2, "end": 53.4, "text": "I still need a Groq key before I can test the real call.",
+      "cluster": 3, "flag": false, "edited": false }
+  ]
+}
