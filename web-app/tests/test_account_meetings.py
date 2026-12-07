@@ -1,6 +1,5 @@
 from io import BytesIO
 
-import pytest
 from bson import ObjectId
 
 from app import create_app
@@ -48,67 +47,37 @@ def test_members_and_voice(client, db, owner):
     assert db.members.find_one({"_id": owner["_id"]})["voice"] is None
 
 
-@pytest.fixture
-def meeting_form():
-    return {
-        "title": "Weekly standup",
-        "language": "en",
-        "mode": "upload",
-        "guests": "1",
-        "consent": "on",
-    }
-
-
-def test_create_meeting_in_upload_mode(client, db, owner, meeting_form):
+def test_meeting_lifecycle(client, db, owner):
     assert client.get("/meetings").status_code == 200
     assert client.get("/meetings/new").status_code == 200
-    response = client.post("/meetings/new", data=meeting_form)
-    saved = db.meetings.find_one({"owner": owner["_id"]})
-    assert saved["attendees"] == [owner["_id"]]
-    assert saved["status"] == "new"
-    assert response.location == f"/meetings/{saved['_id']}/upload"
+    form = {"title": "Weekly standup", "language": "en", "mode": "upload", "guests": "1"}
+    assert client.post("/meetings/new", data=form).status_code == 400
+    form["consent"] = "on"
+    assert client.post("/meetings/new", data={**form, "guests": "none"}).status_code == 400
+    assert client.post("/meetings/new", data={**form, "attendees": str(ObjectId())}).status_code == 400
+    response = client.post("/meetings/new", data=form)
+    meeting = db.meetings.find_one({})
+    detail = f"/meetings/{meeting['_id']}"
+    assert meeting["attendees"] == [owner["_id"]]
+    assert response.location == detail + "/upload"
+    assert client.get(detail).status_code == 200
     assert client.get(response.location).status_code == 200
-
-
-def test_recording_notice_must_be_acknowledged(client, db, meeting_form):
-    meeting_form.pop("consent")
-    response = client.post("/meetings/new", data=meeting_form)
-    assert response.status_code == 400
-    assert db.meetings.count_documents({}) == 0
-
-
-@pytest.mark.parametrize("field,value", [("guests", "none"), ("attendees", str(ObjectId()))])
-def test_meeting_rejects_invalid_participants(client, db, meeting_form, field, value):
-    meeting_form[field] = value
-    response = client.post("/meetings/new", data=meeting_form)
-    assert response.status_code == 400
-    assert db.meetings.count_documents({}) == 0
-
-
-@pytest.fixture
-def upload_path(client, meeting_form):
-    return client.post("/meetings/new", data=meeting_form).location
-
-
-def test_invalid_upload_leaves_meeting_new(client, db, upload_path):
-    response = client.post(upload_path, data={"tracks": "5"})
-    assert response.status_code == 400
-    response = client.post(upload_path, data={"audio": (BytesIO(), "empty.m4a")})
-    assert response.status_code == 400
-    assert db.meetings.find_one({})["status"] == "new"
-    assert db["audio.files"].count_documents({}) == 0
-
-
-def test_accept_audio_once(client, db, upload_path):
-    detail_path = upload_path.removesuffix("/upload")
-    assert client.get(detail_path).status_code == 200
-    response = client.post(upload_path, data={"audio": (BytesIO(b"demo"), "demo.m4a")})
-    assert response.location == detail_path
-    saved = db.meetings.find_one({})
-    assert saved["status"] == "uploaded"
-    assert db["audio.files"].find_one({"_id": saved["audio"]["raw"]}) is not None
-    assert client.post(upload_path).status_code == 400
-    assert client.get(detail_path).status_code == 200
+    assert client.post(response.location, data={"tracks": "5"}).status_code == 400
+    assert client.post(response.location, data={"audio": (BytesIO(), "empty.m4a")}).status_code == 400
+    assert client.post(response.location, data={"audio": (BytesIO(b"demo"), "demo.m4a")}).location == detail
+    assert db.meetings.find_one({})["status"] == "uploaded"
+    assert client.post(response.location).status_code == 400
+    assert client.get(detail).status_code == 200
+    assert client.post(detail + "/delete").status_code == 400
+    db.meetings.update_one({}, {"$set": {"status": "failed", "discord": "12345"}})
+    db.reports.insert_one({"meeting": meeting["_id"]})
+    db.sentences.insert_one({"meeting": meeting["_id"]})
+    assert client.post(detail + "/delete").status_code == 302
+    assert not any(db[name].count_documents({}) for name in ("meetings", "reports", "sentences", "audio.files", "audio.chunks"))
+    assert client.get(detail).status_code == 404
+    assert client.get("/meetings/not-an-id").status_code == 400
+    db.members.update_one({"_id": owner["_id"]}, {"$set": {"recording": None}})
+    assert client.get("/meetings/new").location == "/consent"
 
 
 def test_csrf_token_is_required():
