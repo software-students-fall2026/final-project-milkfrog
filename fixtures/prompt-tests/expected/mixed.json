@@ -1,0 +1,56 @@
+{
+  "Ada": {
+    "did": [
+      "Finished the upload page",
+      "Meeting list displays dates",
+      "Submitted PR #51"
+    ],
+    "doing": [
+      "Working on the meeting list",
+      "Improving the empty state"
+    ],
+    "blockers": []
+  },
+  "Ben": {
+    "did": [
+      "Fixed the login bug",
+      "Merged login and registration routes",
+      "Reviewed PR #51",
+      "Password reset tests are passing"
+    ],
+    "doing": [
+      "Testing the consent page",
+      "Checking authentication edge cases"
+    ],
+    "blockers": [
+      "Waiting for reviewer approval of the pull request"
+    ]
+  },
+  "Cai": {
+    "did": [
+      "Completed the basic review page layout",
+      "Added member names to the speaker dropdown"
+    ],
+    "doing": [
+      "Adding speaker selection",
+      "Fixing duplicate names"
+    ],
+    "blockers": [
+      "Waiting for the API response format"
+    ]
+  },
+  "Dee": {
+    "did": [
+      "Finished the first version of the Discord formatter",
+      "Created the report schema"
+    ],
+    "doing": [
+      "Working on the report generation prompt",
+      "Connecting the prompt to Groq",
+      "Testing structured output"
+    ],
+    "blockers": [
+      "Needs a Groq API key to test the real request"
+    ]
+  }
+}
