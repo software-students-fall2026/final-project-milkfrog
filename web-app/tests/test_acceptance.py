@@ -1,7 +1,14 @@
 """Supplementary acceptance checks for this stage of the local review."""
 
 from io import BytesIO
+from pathlib import Path
+from runpy import run_path
 from urllib.parse import urlsplit
+
+import pytest
+
+
+LOADER = Path(__file__).resolve().parents[2] / "fixtures" / "load.py"
 
 
 def detail(meeting):
@@ -46,3 +53,15 @@ def test_upload_form_and_processing_state(client, db, meeting):
     busy = page(client, meeting)
     assert 'http-equiv="refresh" content="5"' in busy
     assert f'href="{url}"' not in busy and "Delete meeting" not in busy
+
+
+def test_missing_report_does_not_clear_existing_fixture(app, db, meeting, tmp_path):
+    load_fixture = run_path(str(LOADER))["load_fixture"]
+    key = {"meeting": meeting["_id"]}
+    before = db.reports.find_one(key)
+    sentences = list(db.sentences.find(key).sort("n"))
+    fixture = {"meetings": [meeting], "members": [], "sentences": []}
+    with pytest.raises(ValueError, match="report"):
+        load_fixture(db, fixture, tmp_path / "missing.m4a", "ready")
+    assert db.reports.find_one(key) == before
+    assert list(db.sentences.find(key).sort("n")) == sentences
