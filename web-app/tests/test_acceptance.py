@@ -102,3 +102,29 @@ def test_transcript_distinguishes_guests_and_unassigned_text(app, client, db, me
     assert html.index('id="sentence-0"') < html.index('id="sentence-1"')
     if "review.sentence" not in app.view_functions:
         assert "/sentences/0" not in html
+
+
+def test_incomplete_cluster_selection_cannot_partially_reassign_sentences(app, client, db, meeting):
+    key = {"_id": meeting["_id"]}
+    extra = {**meeting["clusters"][0], "n": 1}
+    db.meetings.update_one(key, {"$push": {"clusters": extra}})
+    before = db.meetings.find_one(key)["clusters"]
+    response = client.post(detail(meeting) + "/speakers", data={"speaker-0": ""})
+    assert response.status_code == 400
+    assert db.meetings.find_one(key)["clusters"] == before
+    first = db.sentences.find_one({"meeting": meeting["_id"], "n": 0})
+    assert first["speaker"] == meeting["owner"]
+    assert db.meeting_edits.find_one(key) is None
+
+
+def test_text_only_edit_preserves_report_freshness_and_stops_when_busy(app, client, db, meeting):
+    key = {"_id": meeting["_id"]}
+    query = {"meeting": meeting["_id"], "n": 0}
+    url = detail(meeting) + "/sentences/0"
+    form = {"speaker": str(meeting["owner"]), "text": "   Spelling corrected.   "}
+    assert client.post(url, data=form).location == detail(meeting)
+    assert not db.meetings.find_one(key)["stale"]
+    assert db.sentences.find_one(query)["text"] == "Spelling corrected."
+    db.meetings.update_one(key, {"$set": {"status": "summarizing"}})
+    assert client.post(url, data={**form, "text": "Busy edit"}).status_code == 400
+    assert db.sentences.find_one(query)["text"] == "Spelling corrected."

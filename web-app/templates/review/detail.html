@@ -1,4 +1,10 @@
 {% extends "base.html" %}
+{% macro speaker_options(speaker) %}
+<option value="" {% if speaker is none %}selected{% endif %}>Guest</option>
+{% for member in attendees %}
+<option value="{{ member._id }}" {% if speaker == member._id %}selected{% endif %}>{{ member.name }}</option>
+{% endfor %}
+{% endmacro %}
 {% block title %}{{ meeting.title }} · StandupScribe{% endblock %}
 {% block head %}{% if busy %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block content %}
@@ -17,6 +23,30 @@
 {% endif %}
 
 {% if editable %}
+    {% if meeting.stale %}<p>Speakers changed. Confirm speakers to regenerate the report.</p>{% endif %}
+    <section class="panel">
+        <h2>Confirm speakers</h2>
+        <form method="post" action="{{ url_for('review.speakers', meeting_id=meeting._id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% for cluster in meeting.clusters %}
+            {% set sample = samples.get(cluster.n) %}
+            <div class="speaker-row">
+                <label>Speaker {{ cluster.n }}
+                    <select name="speaker-{{ cluster.n }}">{{ speaker_options(cluster.speaker) }}</select>
+                </label>
+                {% if cluster.flag %}<strong class="flag">Needs confirmation</strong>{% endif %}
+                {% if cluster.score is not none and cluster.second is not none %}
+                <span>Best: {{ '%.2f'|format(cluster.score) }} · Second: {{ '%.2f'|format(cluster.second) }}</span>
+                {% endif %}
+                {% if sample %}
+                <p>{{ sample.text }}</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+            <button type="submit">Confirm speakers</button>
+        </form>
+    </section>
+
     <div class="review-columns">
     <section>
         <h2>Transcript</h2>
@@ -28,6 +58,15 @@
                 <p><span class="time">{{ '%.1f'|format(sentence.start) }}–{{ '%.1f'|format(sentence.end) }} s</span>
                 {% if sentence.flag %}<strong class="flag">Needs confirmation</strong>{% endif %}</p>
                 <p>{{ sentence.text }}</p>
+                <details>
+                    <summary>Edit sentence</summary>
+                    <form class="stack" method="post" action="{{ url_for('review.sentence', meeting_id=meeting._id, n=sentence.n) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label>Text <textarea name="text" required>{{ sentence.text }}</textarea></label>
+                        <label>Speaker <select name="speaker">{{ speaker_options(sentence.speaker) }}</select></label>
+                        <button type="submit">Save sentence</button>
+                    </form>
+                </details>
             </div>
             {% endfor %}
         </section>
