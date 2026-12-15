@@ -11,7 +11,10 @@
 <h1>{{ meeting.title }}</h1>
 <p role="status">Status: {{ meeting.status }}</p>
 {% if meeting.status == 'new' %}
-<p>No audio yet. <a href="{{ url_for('meetings.upload', meeting_id=meeting._id) }}">Upload audio</a></p>
+<p>No audio yet. <a href="{{ url_for('meetings.upload', meeting_id=meeting._id) }}">Upload audio</a>
+{% if recording and meeting.owner|string == current_user.id %}
+ · <a href="/meetings/{{ meeting._id }}/record">Record audio</a>
+{% endif %}</p>
 {% elif busy %}
 <p>Processing. This page refreshes every five seconds.</p>
 {% elif meeting.status == 'failed' %}
@@ -40,6 +43,10 @@
                 {% endif %}
                 {% if sample %}
                 <p>{{ sample.text }}</p>
+                {% if playback %}
+                <audio controls preload="none" aria-label="Speaker {{ cluster.n }} sample"
+                    src="/meetings/{{ meeting._id }}/audio#t={{ sample.start }},{{ sample.end }}"></audio>
+                {% endif %}
                 {% endif %}
             </div>
             {% endfor %}
@@ -50,13 +57,20 @@
     <div class="review-columns">
     <section>
         <h2>Transcript</h2>
+        {% if playback %}
+        <audio id="meeting-audio" controls preload="metadata" aria-label="Meeting audio" src="/meetings/{{ meeting._id }}/audio"></audio>
+        <p id="audio-status" role="status"></p>
+        {% endif %}
         {% for group in groups %}
         <section class="panel">
             <h3>{{ group.title }}</h3>
             {% for sentence in group.sentences %}
             <div id="sentence-{{ sentence.n }}" class="sentence">
                 <p><span class="time">{{ '%.1f'|format(sentence.start) }}–{{ '%.1f'|format(sentence.end) }} s</span>
-                {% if sentence.flag %}<strong class="flag">Needs confirmation</strong>{% endif %}</p>
+                {% if sentence.flag %}<strong class="flag">Needs confirmation</strong>{% endif %}
+                {% if playback %}
+                <button type="button" data-start="{{ sentence.start }}" data-end="{{ sentence.end }}">Play sentence</button>
+                {% endif %}</p>
                 <p>{{ sentence.text }}</p>
                 <details>
                     <summary>Edit sentence</summary>
@@ -73,6 +87,53 @@
         {% else %}<p>No transcript yet.</p>{% endfor %}
     </section>
 
+    {% if report %}
+    <section>
+        <h2>Standup report</h2>
+        {% for update in report.updates %}
+        <form method="post" class="panel" action="{{ url_for('review.report', meeting_id=meeting._id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="member" value="{{ update.member }}">
+            <input type="hidden" name="version" value="{{ report_version(update) }}">
+            <h3>{{ names.get(update.member, {}).get('name', 'Unknown member') }}</h3>
+            {% if update.note %}<p>{{ update.note }}. You can fill in this section manually.</p>{% endif %}
+            {% for column in columns %}
+            <fieldset>
+                <legend>{{ column }}</legend>
+                {% for item in update[column] %}
+                {% set field = column ~ '-' ~ loop.index0 %}
+                <label class="sr-only" for="{{ update.member }}-{{ field }}">{{ column }} item {{ loop.index }}</label>
+                <input id="{{ update.member }}-{{ field }}" name="{{ field }}" value="{{ item.text }}">
+                <input type="hidden" name="evidence-{{ field }}" value="{{ item.evidence|join(',') }}">
+                <label><input type="checkbox" name="delete-{{ field }}"> Delete</label>
+                {% for n in item.evidence %}<a href="#sentence-{{ n }}">Sentence {{ n + 1 }}</a>{% endfor %}
+                {% endfor %}
+                <label>New item <input name="new-{{ column }}"></label>
+            </fieldset>
+            {% endfor %}
+            <button type="submit">Save section</button>
+        </form>
+        {% endfor %}
+        <details class="panel">
+            <summary>Discord preview</summary>
+            <h3>{{ preview.title }}</h3>
+            <p>{{ preview.mentions }}</p>
+            {% for card in preview.cards %}
+            <section class="discord-card">
+                <h4>{% if card.url %}<a href="{{ card.url }}">{{ card.title }}</a>{% else %}{{ card.title }}{% endif %}</h4>
+                <p>{{ card.description }}</p>
+                {% if card.footer %}<small>{{ card.footer }}</small>{% endif %}
+            </section>
+            {% endfor %}
+            <textarea readonly id="report-text" rows="3" aria-label="Report as text">{{ preview.text }}</textarea>
+            <button type="button" data-copy="report-text">Copy as text</button>
+        </details>
+        <form method="post" action="{{ url_for('review.approve', meeting_id=meeting._id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" {% if meeting.stale %}disabled{% endif %}>Approve &amp; post</button>
+        </form>
+    </section>
+    {% endif %}
     </div>
 {% endif %}
 
@@ -84,3 +145,4 @@
 </form>
 {% endif %}
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='review.js') }}" defer></script>{% endblock %}
