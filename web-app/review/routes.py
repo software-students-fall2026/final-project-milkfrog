@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 
 from bson import json_util
 from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
+from flask_login import current_user
 from werkzeug.exceptions import MethodNotAllowed, NotFound
 
 from db import change_meeting, data, meeting_by_id, meeting_edit, object_id
@@ -231,6 +232,19 @@ def report(meeting_id):
         abort(400, "Report changed. Refresh the page.")
     if meeting["status"] == "posted" and not meeting.get("stale"):
         save_meeting(meeting, {"status": "approved"}, {"stale": False})
+    return redirect(detail_url(meeting))
+
+
+@bp.post("/<meeting_id>/approve")
+@meeting_edit
+def approve(meeting_id):
+    meeting = meeting_by_id(meeting_id)
+    require_state(meeting, REPORT_STATES)
+    if meeting.get("stale"):
+        abort(400, "Confirm speakers and regenerate the report first.")
+    save_meeting(meeting, {
+        "status": "approved", "approver": object_id(current_user.id),
+    }, {"stale": False})
     return redirect(detail_url(meeting))
 
 

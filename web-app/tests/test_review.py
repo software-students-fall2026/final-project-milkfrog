@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from bson import ObjectId
 
 
@@ -18,9 +20,10 @@ def test_speaker_confirmation(client, db, meeting):
     assert state["confirmed"]
     assert db.sentences.find_one({"n": 0})["speaker"] is None
     assert db.sentences.find_one({"n": 1})["speaker"] == members[1]
+    assert client.post(path + "/approve").status_code == 400
 
 
-def test_sentence_edit(client, db, meeting):
+def test_sentence_edit_and_approval(client, db, meeting):
     path = f"/meetings/{meeting['_id']}"
     url = path + "/sentences/0"
     form = {"text": "Corrected sentence", "speaker": str(meeting["attendees"][1])}
@@ -31,9 +34,14 @@ def test_sentence_edit(client, db, meeting):
     sentence = db.sentences.find_one({"n": 0})
     assert sentence["edited"] and not sentence["flag"]
     assert sentence["text"] == form["text"]
+    assert client.post(path + "/approve").status_code == 400
     assert client.post(path + "/speakers", data={"speaker-0": str(meeting["owner"])}).status_code == 302
     assert not db.meetings.find_one({})["stale"]
     assert db.sentences.find_one({"n": 0})["speaker"] == meeting["attendees"][1]
+    db.meetings.update_one({}, {"$set": {"status": "ready"}})
+    assert client.post(path + "/approve").status_code == 302
+    assert db.meetings.find_one({})["approver"] == meeting["owner"]
+    assert db.meetings.find_one({})["status"] == "approved"
 
 
 def test_report_edit_and_retry(client, db, meeting):
@@ -62,6 +70,16 @@ def test_report_edit_and_retry(client, db, meeting):
     assert client.post(path + "/retry").status_code == 302
     updated = db.meetings.find_one({})
     assert (updated["status"], updated["attempts"], updated["error"], updated["step"]) == ("approved", 0, None, None)
+
+
+def test_concurrent_review_action(client, db, meeting):
+    path = f"/meetings/{meeting['_id']}/approve"
+    db.meeting_edits.insert_one({
+        "_id": meeting["_id"], "expires": datetime.now(timezone.utc) + timedelta(minutes=1),
+        "token": ObjectId(),
+    })
+    assert client.post(path).status_code == 400
+    assert db.meetings.find_one({})["status"] == "ready"
 
 
 def test_playback_controls_when_audio_route_is_available(app, anon, db, meeting, owner):

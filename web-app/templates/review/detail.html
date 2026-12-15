@@ -128,6 +128,10 @@
             <textarea readonly id="report-text" rows="3" aria-label="Report as text">{{ preview.text }}</textarea>
             <button type="button" data-copy="report-text">Copy as text</button>
         </details>
+        <form method="post" action="{{ url_for('review.approve', meeting_id=meeting._id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" {% if meeting.stale %}disabled{% endif %}>Approve &amp; post</button>
+        </form>
     </section>
     {% endif %}
     </div>
