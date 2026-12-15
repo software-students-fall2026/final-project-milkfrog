@@ -114,6 +114,24 @@
             <button type="submit">Save section</button>
         </form>
         {% endfor %}
+        <details class="panel">
+            <summary>Discord preview</summary>
+            <h3>{{ preview.title }}</h3>
+            <p>{{ preview.mentions }}</p>
+            {% for card in preview.cards %}
+            <section class="discord-card">
+                <h4>{% if card.url %}<a href="{{ card.url }}">{{ card.title }}</a>{% else %}{{ card.title }}{% endif %}</h4>
+                <p>{{ card.description }}</p>
+                {% if card.footer %}<small>{{ card.footer }}</small>{% endif %}
+            </section>
+            {% endfor %}
+            <textarea readonly id="report-text" rows="3" aria-label="Report as text">{{ preview.text }}</textarea>
+            <button type="button" data-copy="report-text">Copy as text</button>
+        </details>
+        <form method="post" action="{{ url_for('review.approve', meeting_id=meeting._id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" {% if meeting.stale %}disabled{% endif %}>Approve &amp; post</button>
+        </form>
     </section>
     {% endif %}
     </div>

@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
 from hashlib import sha256
+from zoneinfo import ZoneInfo
 
 from bson import json_util
 from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
+from flask_login import current_user
 from werkzeug.exceptions import MethodNotAllowed, NotFound
 
 from db import change_meeting, data, meeting_by_id, meeting_edit, object_id
@@ -53,6 +55,59 @@ def report_version(section):
     return sha256(json_util.dumps(section, sort_keys=True).encode()).hexdigest()
 
 
+def discord_preview(meeting, report, names):
+    date = meeting["date"]
+    if date.tzinfo is None:
+        date = date.replace(tzinfo=timezone.utc)
+    date = date.astimezone(ZoneInfo("America/New_York"))
+    title = f"Standup Report - {date.day} {date:%B %Y}"
+    attendees = meeting["attendees"]
+    mentions = []
+    display_mentions = []
+    allowed_users = []
+    for member_id in attendees:
+        member = names.get(member_id)
+        if member is None:
+            continue
+        if member.get("discord"):
+            mentions.append(f'<@{member["discord"]}>')
+            display_mentions.append("@" + member["name"])
+            allowed_users.append(member["discord"])
+        else:
+            mentions.append(member["name"])
+            display_mentions.append(member["name"])
+    site = current_app.config["SITE"].rstrip("/")
+    link = site + detail_url(meeting)
+    limit = 1000 if len(attendees) < 6 else 5000 // len(attendees)
+    cards = []
+    for update in report["updates"]:
+        lines = []
+        for column in COLUMNS:
+            lines.append(column)
+            lines.extend("• " + item["text"] for item in update[column])
+            if not update[column]:
+                lines.append("• none")
+        description = "\n".join(lines)
+        if len(description) > limit:
+            description = description[:max(0, limit - len(link) - 2)] + "\n" + link
+        member = names.get(update["member"], {})
+        cards.append({"title": member.get("name", "Unknown member"), "description": description})
+    if cards:
+        cards[0]["url"] = link
+        if meeting.get("approver") in names:
+            cards[-1]["footer"] = "Reviewed by " + names[meeting["approver"]]["name"]
+    content = f"# {title}\n" + " ".join(mentions)
+    text = [f"# {title}", " ".join(display_mentions)]
+    for card in cards:
+        text.extend(["", card["title"], card["description"]])
+        if "footer" in card:
+            text.append(card["footer"])
+    return {
+        "title": title, "mentions": " ".join(display_mentions), "cards": cards,
+        "text": "\n".join(text), "content": content, "allowed_mentions": {"users": allowed_users},
+    }
+
+
 @bp.get("/<meeting_id>")
 def detail(meeting_id):
     meeting = meeting_by_id(meeting_id)
@@ -77,9 +132,10 @@ def detail(meeting_id):
         groups.setdefault(key, {"title": title, "sentences": []})["sentences"].append(sentence)
         samples.setdefault(cluster, sentence)
     report = db.reports.find_one({"meeting": meeting["_id"]}) if meeting["status"] in REPORT_STATES else None
+    preview = discord_preview(meeting, report, names) if report else None
     return render_template(
         "review/detail.html", meeting=meeting, attendees=attendees, names=names,
-        groups=groups.values(), samples=samples, report=report, columns=COLUMNS,
+        groups=groups.values(), samples=samples, report=report, preview=preview, columns=COLUMNS,
         report_version=report_version,
         busy=meeting["status"] in BUSY_STATES, editable=meeting["status"] in EDIT_STATES,
         playback=bool(meeting["audio"].get("play")) and has_get_route(f"/meetings/{meeting_id}/audio"),
@@ -176,6 +232,19 @@ def report(meeting_id):
         abort(400, "Report changed. Refresh the page.")
     if meeting["status"] == "posted" and not meeting.get("stale"):
         save_meeting(meeting, {"status": "approved"}, {"stale": False})
+    return redirect(detail_url(meeting))
+
+
+@bp.post("/<meeting_id>/approve")
+@meeting_edit
+def approve(meeting_id):
+    meeting = meeting_by_id(meeting_id)
+    require_state(meeting, REPORT_STATES)
+    if meeting.get("stale"):
+        abort(400, "Confirm speakers and regenerate the report first.")
+    save_meeting(meeting, {
+        "status": "approved", "approver": object_id(current_user.id),
+    }, {"stale": False})
     return redirect(detail_url(meeting))
 
 
