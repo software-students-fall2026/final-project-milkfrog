@@ -91,6 +91,30 @@ def speakers(meeting_id):
     return redirect(detail_url(meeting))
 
 
+@bp.post("/<meeting_id>/sentences/<int:n>")
+@meeting_edit
+def sentence(meeting_id, n):
+    meeting = meeting_by_id(meeting_id)
+    require_state(meeting, EDIT_STATES)
+    text = request.form.get("text", "").strip()
+    if not text:
+        abort(400, "Sentence text is required.")
+    speaker = selected_speaker(meeting, request.form.get("speaker"))
+    query = {"meeting": meeting["_id"], "n": n}
+    collection = data().sentences
+    old = collection.find_one(query)
+    if old is None:
+        abort(404, "Sentence not found.")
+    if old.get("speaker") != speaker:
+        save_meeting(meeting, {"stale": True})
+    else:
+        save_meeting(meeting, {"status": meeting["status"]})
+    collection.update_one(query, {"$set": {
+        "text": text, "speaker": speaker, "edited": True, "flag": False,
+    }})
+    return redirect(detail_url(meeting))
+
+
 @bp.post("/<meeting_id>/retry")
 @meeting_edit
 def retry(meeting_id):

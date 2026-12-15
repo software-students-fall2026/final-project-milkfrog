@@ -58,6 +58,15 @@
                 <p><span class="time">{{ '%.1f'|format(sentence.start) }}–{{ '%.1f'|format(sentence.end) }} s</span>
                 {% if sentence.flag %}<strong class="flag">Needs confirmation</strong>{% endif %}</p>
                 <p>{{ sentence.text }}</p>
+                <details>
+                    <summary>Edit sentence</summary>
+                    <form class="stack" method="post" action="{{ url_for('review.sentence', meeting_id=meeting._id, n=sentence.n) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label>Text <textarea name="text" required>{{ sentence.text }}</textarea></label>
+                        <label>Speaker <select name="speaker">{{ speaker_options(sentence.speaker) }}</select></label>
+                        <button type="submit">Save sentence</button>
+                    </form>
+                </details>
             </div>
             {% endfor %}
         </section>

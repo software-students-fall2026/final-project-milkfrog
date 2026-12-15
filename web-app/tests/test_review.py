@@ -17,6 +17,22 @@ def test_speaker_confirmation(client, db, meeting):
     assert db.sentences.find_one({"n": 1})["speaker"] == members[1]
 
 
+def test_sentence_edit(client, db, meeting):
+    path = f"/meetings/{meeting['_id']}"
+    url = path + "/sentences/0"
+    form = {"text": "Corrected sentence", "speaker": str(meeting["attendees"][1])}
+    assert client.post(url, data={"speaker": ""}).status_code == 400
+    assert client.post(path + "/sentences/99", data=form).status_code == 404
+    assert client.post(url, data=form).status_code == 302
+    assert db.meetings.find_one({})["stale"]
+    sentence = db.sentences.find_one({"n": 0})
+    assert sentence["edited"] and not sentence["flag"]
+    assert sentence["text"] == form["text"]
+    assert client.post(path + "/speakers", data={"speaker-0": str(meeting["owner"])}).status_code == 302
+    assert not db.meetings.find_one({})["stale"]
+    assert db.sentences.find_one({"n": 0})["speaker"] == meeting["attendees"][1]
+
+
 def test_retry(client, db, meeting):
     path = f"/meetings/{meeting['_id']}"
     db.meetings.update_one({}, {"$set": {
